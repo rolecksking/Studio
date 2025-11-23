@@ -8,7 +8,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarGroupContent,
 } from '@/components/ui/sidebar';
 import {
   LayoutDashboard,
@@ -22,6 +21,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { useAuth, useUser } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 const menuItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -64,6 +65,13 @@ const PlumbMasterIcon = (props: React.SVGProps<SVGSVGElement>) => (
 
 export function Nav() {
   const pathname = usePathname();
+  const { user } = useUser();
+  const auth = useAuth();
+
+  const handleLogout = () => {
+    signOut(auth);
+  };
+
 
   return (
     <>
@@ -76,57 +84,62 @@ export function Nav() {
         </div>
       </SidebarHeader>
 
-      <SidebarGroup className="flex-1 overflow-y-auto">
-        <SidebarGroupLabel>Menu</SidebarGroupLabel>
-        <SidebarGroupContent>
-          <Button asChild size="lg" className="w-full">
-            <Link href="/jobs/new">
-              <PlusCircle />
-              <span>New Job</span>
-            </Link>
-          </Button>
+      { user && (
+        <SidebarGroup className="flex-1 overflow-y-auto">
+          <SidebarGroupLabel>Menu</SidebarGroupLabel>
+          <div className="p-2 flex flex-col gap-2">
+            <Button asChild size="lg" className="w-full">
+              <Link href="/jobs/new">
+                <PlusCircle />
+                <span>New Job</span>
+              </Link>
+            </Button>
+            <SidebarMenu>
+              {menuItems.map((item) => (
+                <SidebarMenuItem key={item.label}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === item.href}
+                    tooltip={item.label}
+                  >
+                    <Link href={item.href}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </div>
+      </SidebarGroup>
+      )}
+
+
+      <SidebarFooter className="mt-auto">
+         { user && (
           <SidebarMenu>
-            {menuItems.map((item) => (
-              <SidebarMenuItem key={item.label}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === item.href}
-                  tooltip={item.label}
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <span>{item.label}</span>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname === '/profile'} tooltip="Profile">
+                  <Link href="/profile">
+                    <User />
+                    <span>Profile</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-
-      <SidebarFooter className="mt-auto">
-         <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/profile'} tooltip="Profile">
-                <Link href="/profile">
-                  <User />
-                  <span>Profile</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Settings">
-                <Settings />
-                <span>Settings</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Log Out">
-                <LogOut />
-                <span>Log Out</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton tooltip="Settings">
+                  <Settings />
+                  <span>Settings</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton tooltip="Log Out" onClick={handleLogout}>
+                  <LogOut />
+                  <span>Log Out</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+         )}
       </SidebarFooter>
     </>
   );
