@@ -65,7 +65,7 @@ export function QuoteList() {
     return quotes.map(job => ({
       ...job,
       clientName: clientsMap.get(job.clientId) || 'Unknown Client',
-      date: job.createdAt ? format(job.createdAt.toDate(), 'yyyy-MM-dd') : 'N/A',
+      date: job.createdAt && 'toDate' in job.createdAt ? format(job.createdAt.toDate(), 'yyyy-MM-dd') : 'N/A',
       amount: `$${(job.lineItems.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0) + (job.serviceFee || 0)).toFixed(2)}`
     }));
   }, [quotes, clientsMap]);

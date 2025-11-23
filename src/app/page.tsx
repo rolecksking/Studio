@@ -24,6 +24,7 @@ import { Job, Client } from '@/lib/types';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useMemo } from 'react';
 import { format } from 'date-fns';
+import Link from 'next/link';
 
 export default function Dashboard() {
   const { user } = useUser();
@@ -58,7 +59,7 @@ export default function Dashboard() {
       ...job,
       clientName: clientsMap.get(job.clientId) || 'Unknown Client',
       // The date is now a timestamp, format it
-      date: job.createdAt ? format(job.createdAt.toDate(), 'yyyy-MM-dd') : 'N/A',
+      date: job.createdAt && 'toDate' in job.createdAt ? format(job.createdAt.toDate(), 'yyyy-MM-dd') : 'N/A',
       // Calculate amount from line items
       amount: `$${(job.lineItems.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0) + (job.serviceFee || 0)).toFixed(2)}`
     }));
@@ -151,7 +152,9 @@ export default function Dashboard() {
                     recentJobs.map((job) => (
                       <TableRow key={job.id}>
                         <TableCell>
-                          <div className="font-medium">{job.clientName}</div>
+                          <Link href={`/jobs/${job.id}`} className="font-medium hover:underline">
+                            {job.clientName}
+                          </Link>
                         </TableCell>
                         <TableCell>{job.jobDescription || 'N/A'}</TableCell>
                         <TableCell className="hidden md:table-cell">
