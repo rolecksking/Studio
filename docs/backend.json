@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account within the PlumbMaster Pro application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user account."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile data. Includes denormalized 'id' field which is equal to document id for easy lookup. This collection enforces path-based ownership, ensuring that only the authenticated user (request.auth.uid == userId) can read or write their profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, matching their Firebase Auth UID."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore data structure is designed to support the PlumbMaster Pro application, focusing on user authentication and basic profile management. It prioritizes security, scalability, and debuggability, following the principles of Authorization Independence, Clarity of Intent, and DBAC (Database-Based Access Control). Since the initial application only manages user authentication and profile data, a simple path-based ownership model is sufficient. This minimizes the need for complex authorization logic or denormalization.\n\n**Authorization Independence:** Authorization independence is achieved through path-based ownership for user profiles (`/users/{userId}`). Each user's data is directly accessible only with their `userId` which comes from `request.auth.uid` during login.\n\n**QAPs Support:** The structure enables secure `list` operations. Listing users is not allowed, but if listing user-owned entities was needed later, the path-based ownership would inherently restrict access to each user's own data, satisfying QAPs."
+  }
+}
