@@ -28,7 +28,7 @@ import { AuthLayout } from '@/components/AuthLayout';
 import { useAuth, useUser, initiateEmailSignUp } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 
 
@@ -66,12 +66,20 @@ export default function SignUpPage() {
     try {
       const userCredential = await initiateEmailSignUp(auth, values.email, values.password);
       if (userCredential && userCredential.user) {
+        const batch = writeBatch(firestore);
+
         const userDocRef = doc(firestore, 'users', userCredential.user.uid);
-        setDocumentNonBlocking(userDocRef, {
+        batch.set(userDocRef, {
           id: userCredential.user.uid,
           email: userCredential.user.email,
           createdAt: serverTimestamp(),
-        }, { merge: true });
+        });
+        
+        // Create a document in the 'clients' subcollection to initialize it
+        const clientsCollectionRef = doc(firestore, `users/${userCredential.user.uid}/clients`, 'initial');
+        batch.set(clientsCollectionRef, { placeholder: true });
+
+        await batch.commit();
       }
       
       toast({

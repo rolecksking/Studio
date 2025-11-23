@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Client } from '@/lib/types';
-import { clients as initialClients } from '@/lib/data';
 import {
   Card,
   CardContent,
@@ -19,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreHorizontal } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Loader2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,14 +31,24 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { ClientForm } from './ClientForm';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, doc } from 'firebase/firestore';
 
 export function ClientList() {
-  const [clients, setClients] = useState<Client[]>(initialClients);
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
+
+  const clientsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, `users/${user.uid}/clients`);
+  }, [firestore, user]);
+
+  const { data: clients, isLoading } = useCollection<Omit<Client, 'id'>>(clientsQuery);
 
   const handleAddClient = () => {
     setEditingClient(null);
@@ -52,14 +61,19 @@ export function ClientList() {
   };
 
   const handleDeleteClient = (clientId: string) => {
-    setClients(clients.filter((c) => c.id !== clientId));
+    if (!user) return;
+    const clientDocRef = doc(firestore, `users/${user.uid}/clients`, clientId);
+    deleteDocumentNonBlocking(clientDocRef);
   };
 
-  const handleSaveClient = (client: Client) => {
+  const handleSaveClient = (clientData: Omit<Client, 'id'>) => {
+    if (!user) return;
+    const clientsCollectionRef = collection(firestore, `users/${user.uid}/clients`);
     if (editingClient) {
-      setClients(clients.map((c) => (c.id === client.id ? client : c)));
+      const clientDocRef = doc(firestore, `users/${user.uid}/clients`, editingClient.id);
+      updateDocumentNonBlocking(clientDocRef, clientData);
     } else {
-      setClients([...clients, { ...client, id: (clients.length + 1).toString() }]);
+      addDocumentNonBlocking(clientsCollectionRef, clientData);
     }
     setIsDialogOpen(false);
     setEditingClient(null);
@@ -93,46 +107,60 @@ export function ClientList() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {clients.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell className="font-medium">{client.name}</TableCell>
-                  <TableCell>
-                    <div className="text-sm">{client.email}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {client.phone}
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {client.address}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          aria-haspopup="true"
-                          size="icon"
-                          variant="ghost"
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => handleEditClient(client)}>
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleDeleteClient(client.id)}
-                          className="text-destructive"
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center">
+                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : clients && clients.length > 0 ? (
+                clients.filter(c => !(c as any).placeholder).map((client) => (
+                  <TableRow key={client.id}>
+                    <TableCell className="font-medium">{client.name}</TableCell>
+                    <TableCell>
+                      <div className="text-sm">{client.email}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {client.phone}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {client.address}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            aria-haspopup="true"
+                            size="icon"
+                            variant="ghost"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuItem onClick={() => handleEditClient(client)}>
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handleDeleteClient(client.id)}
+                            className="text-destructive"
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center">
+                    No clients found. Add your first client to get started.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

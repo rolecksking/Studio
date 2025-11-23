@@ -20,6 +20,79 @@
         "id",
         "email"
       ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Represents a client of the plumbing business.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The full name of the client."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The email address of the client."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The phone number of the client."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the client."
+        }
+      },
+      "required": ["name", "email", "phone", "address"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Represents a job or quote for a client.",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "description": "The ID of the client this job belongs to."
+        },
+        "jobDescription": {
+          "type": "string",
+          "description": "A detailed description of the job."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Quote", "In Progress", "Completed", "Invoiced"],
+          "description": "The current status of the job."
+        },
+        "lineItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "unitPrice": {
+                "type": "number"
+              }
+            },
+            "required": ["description", "quantity", "unitPrice"]
+          }
+        },
+        "serviceFee": {
+          "type": "number",
+          "description": "Any applicable service fee for the job."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the job was created."
+        }
+      },
+      "required": ["clientId", "status", "lineItems", "createdAt"]
     }
   },
   "auth": {
@@ -42,6 +115,42 @@
             {
               "name": "userId",
               "description": "The unique identifier of the user, matching their Firebase Auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/clients/{clientId}",
+        "definition": {
+          "entityName": "Client",
+          "schema": { "$ref": "#/backend/entities/Client" },
+          "description": "Stores client information for a specific user. Access is restricted to the user who owns the parent user document.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The UID of the user who owns this client list."
+            },
+            {
+              "name": "clientId",
+              "description": "The unique ID for the client document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/jobs/{jobId}",
+        "definition": {
+          "entityName": "Job",
+          "schema": { "$ref": "#/backend/entities/Job" },
+          "description": "Stores job and quote information for a specific user. Access is restricted to the user who owns the parent user document.",
+           "params": [
+            {
+              "name": "userId",
+              "description": "The UID of the user who owns this job list."
+            },
+            {
+              "name": "jobId",
+              "description": "The unique ID for the job document."
             }
           ]
         }

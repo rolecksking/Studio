@@ -32,7 +32,7 @@ const formSchema = z.object({
 
 interface ClientFormProps {
   client: Client | null;
-  onSave: (client: Client) => void;
+  onSave: (client: Omit<Client, 'id'>) => void;
   onCancel: () => void;
 }
 
@@ -48,10 +48,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    onSave({
-      id: client?.id || '',
-      ...values,
-    });
+    onSave(values);
   }
 
   return (

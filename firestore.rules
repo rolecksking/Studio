@@ -12,6 +12,8 @@
  * All user-specific data is stored in a top-level `users` collection. Each user is
  * represented by a document whose ID is their Firebase Authentication UID.
  *   - /users/{userId}: Stores the user's profile document.
+ *   - /users/{userId}/clients/{clientId}: Stores clients for the user.
+ *   - /users/{userId}/jobs/{jobId}: Stores jobs for the user.
  *
  * Key Security Decisions:
  * - User Enumeration Disabled: Listing the entire `/users` collection is explicitly
@@ -103,6 +105,20 @@ service cloud.firestore {
       allow create: if isOwner(userId) && hasValidUserDataOnCreate(userId);
       allow update: if isExistingOwner(userId) && hasValidUserDataOnUpdate();
       allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Manages a user's clients. Only the owner can manage their clients.
+       */
+      match /clients/{clientId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      /**
+       * @description Manages a user's jobs. Only the owner can manage their jobs.
+       */
+      match /jobs/{jobId} {
+        allow read, write: if isOwner(userId);
+      }
     }
   }
 }
