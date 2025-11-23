@@ -15,7 +15,7 @@ import {
   User,
   LogOut,
   PlusCircle,
-  Wrench,
+  FileText,
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,6 +27,7 @@ import { signOut } from 'firebase/auth';
 const menuItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/clients', label: 'Clients', icon: Users },
+  { href: '/quotes', label: 'Quotes', icon: FileText },
 ];
 
 const PlumbMasterIcon = (props: React.SVGProps<SVGSVGElement>) => (
