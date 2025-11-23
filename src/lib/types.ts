@@ -1,3 +1,5 @@
+import { Timestamp } from 'firebase/firestore';
+
 export interface Client {
   id: string;
   name: string;
@@ -7,7 +9,6 @@ export interface Client {
 }
 
 export interface LineItem {
-  id: string;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -15,9 +16,11 @@ export interface LineItem {
 
 export interface Job {
   id: string;
-  client: Client;
+  clientId: string;
+  client: Client; // Kept for display purposes, but only clientId is stored
+  jobDescription?: string;
   status: 'Quote' | 'In Progress' | 'Completed' | 'Invoiced';
   lineItems: LineItem[];
   serviceFee: number;
-  date: string;
+  createdAt: Timestamp;
 }

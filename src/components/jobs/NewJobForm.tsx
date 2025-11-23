@@ -32,13 +32,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { clients } from '@/lib/data';
 import { ImageIcon, Mic, Sparkles, Trash2, X, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { voiceToText } from '@/ai/flows/voice-to-text-job-description';
 import { analyzeImageForIssues } from '@/ai/flows/image-analysis-for-issue-identification';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Badge } from '../ui/badge';
+import { useCollection, useUser, useFirestore, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
+import type { Client } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+
 
 const lineItemSchema = z.object({
   description: z.string().min(1, 'Description is required.'),
@@ -49,7 +53,7 @@ const lineItemSchema = z.object({
 const formSchema = z.object({
   clientId: z.string().min(1, 'Please select a client.'),
   jobDescription: z.string().optional(),
-  lineItems: z.array(lineItemSchema),
+  lineItems: z.array(lineItemSchema).min(1, "Please add at least one line item."),
   serviceFee: z.coerce.number().min(0).optional(),
 });
 
@@ -65,6 +69,7 @@ const fileToDataUri = (file: File): Promise<string> =>
 
 export function NewJobForm() {
   const { toast } = useToast();
+  const router = useRouter();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isVoiceLoading, setIsVoiceLoading] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
@@ -73,6 +78,16 @@ export function NewJobForm() {
     suggestedMaterials: string[];
   } | null>(null);
 
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const clientsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, `users/${user.uid}/clients`);
+  }, [firestore, user]);
+
+  const { data: clients, isLoading: isLoadingClients } = useCollection<Omit<Client, 'id'>>(clientsQuery);
+  
   const form = useForm<NewJobFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -150,24 +165,35 @@ export function NewJobForm() {
     toast({ description: `Added "${material}" to line items.` });
   };
 
-  const { subtotal, total } = form.watch('lineItems').reduce(
+  const { subtotal } = form.watch('lineItems').reduce(
     (acc, item) => {
       const itemTotal = (item.quantity || 0) * (item.unitPrice || 0);
       acc.subtotal += itemTotal;
       return acc;
     },
-    { subtotal: 0, total: 0 }
+    { subtotal: 0 }
   );
 
   const serviceFee = form.watch('serviceFee') || 0;
   const grandTotal = subtotal + serviceFee;
 
   function onSubmit(values: NewJobFormValues) {
-    console.log(values);
+    if (!user) {
+      toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a job.' });
+      return;
+    }
+    const jobsCollectionRef = collection(firestore, `users/${user.uid}/jobs`);
+    addDocumentNonBlocking(jobsCollectionRef, {
+        ...values,
+        status: 'Quote',
+        createdAt: serverTimestamp(),
+    });
+
     toast({
       title: 'Quote Generated!',
       description: 'The quote has been created successfully.',
     });
+    router.push('/');
   }
 
   return (
@@ -175,7 +201,9 @@ export function NewJobForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <div className="flex items-center justify-between">
             <h1 className="font-headline text-3xl font-semibold">New Job Quote</h1>
-            <Button type="submit">Generate Quote</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : "Generate Quote" }
+            </Button>
         </div>
 
         {/* Client & Description */}
@@ -190,14 +218,15 @@ export function NewJobForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Client</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingClients}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a client" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {clients.map((client) => (
+                      {isLoadingClients && <SelectItem value="loading" disabled>Loading clients...</SelectItem>}
+                      {clients && clients.filter(c => !(c as any).placeholder).map((client) => (
                         <SelectItem key={client.id} value={client.id}>
                           {client.name} - {client.address}
                         </SelectItem>
